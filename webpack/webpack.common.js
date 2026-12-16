@@ -8,11 +8,14 @@ const srcDir = '../src/';
 const fs = require("fs");
 const ForkTsCheckerWebpackPlugin = require('fork-ts-checker-webpack-plugin');
 const configDiffPlugin = require('./configDiffPlugin');
+const { minifyCss } = require('./minifyCss');
 
 const esModuleCompilerOptions = {
     module: "ESNext",
     moduleResolution: "node",
 };
+
+const htmlPageEntries = new Set(["popup", "options", "contributions", "wrapped"]);
 
 const edgeLanguages = [
     "de",
@@ -30,78 +33,7 @@ const edgeLanguages = [
     "zh_CN"
 ];
 
-
-
 module.exports = env => {
-    const documentScriptBuild = webpack({
-        entry: {
-            document: path.join(__dirname, srcDir + 'document/document.ts')
-        },
-        output: {
-            path: path.join(__dirname, '../dist/js'),
-            environment: {
-                globalThis: true,
-            },
-        },
-        module: {
-            rules: [
-                {
-                    test: /\.tsx?$/,
-                    loader: 'ts-loader',
-                    exclude: /node_modules/,
-                    resourceQuery: { not: [/raw/] },
-                    options: {
-                        // disable type checker for user in fork plugin
-                        transpileOnly: true,
-                        configFile: env.mode === "production" ? "tsconfig-production.json" : "tsconfig.json",
-                        // Emit ES modules so webpack can tree-shake antd and friends.
-                        // tsconfig.json stays on CommonJS for ts-jest.
-                        compilerOptions: esModuleCompilerOptions
-                    }
-                },
-            ]
-        },
-        resolve: {
-            extensions: ['.ts', '.tsx', '.js']
-        },
-        plugins: [
-            // Don't fork TS checker for document script to speed up
-            // new ForkTsCheckerWebpackPlugin()
-        ]
-    });
-
-    class DocumentScriptCompiler {
-        currentWatching = null;
-
-        /**
-         *
-         * @param {webpack.Compiler} compiler
-         */
-        apply(compiler) {
-            compiler.hooks.beforeCompile.tapAsync({ name: 'DocumentScriptCompiler' }, (compiler, callback) => {
-                if (env.WEBPACK_WATCH) {
-                    let first = true;
-                    if (!this.currentWatching) {
-                        this.currentWatching = documentScriptBuild.watch({}, () => {
-                            if (first) {
-                                first = false;
-                                callback();
-                            }
-                        });
-                    } else {
-                        callback();
-                    }
-                } else {
-                    documentScriptBuild.close(() => {
-                        documentScriptBuild.run(() => {
-                            callback();
-                        });
-                    });
-                }
-            });
-        }
-    }
-
     return {
         entry: {
             contributions: path.join(__dirname, srcDir + "contributions/index.tsx"),
@@ -112,11 +44,38 @@ module.exports = env => {
             options: path.join(__dirname, srcDir + 'options.ts'),
             help: path.join(__dirname, srcDir + 'help.ts'),
             permissions: path.join(__dirname, srcDir + 'permissions.ts'),
+            document: path.join(__dirname, srcDir + 'document/document.ts'),
         },
         output: {
             path: path.join(__dirname, '../dist/js'),
+            filename: '[name].js',
+            chunkFilename: '[name].js',
             environment: {
                 globalThis: true,
+            },
+        },
+        optimization: {
+            splitChunks: {
+                minSize: 0,
+                cacheGroups: {
+                    default: false,
+                    defaultVendors: false,
+                    vendorReact: {
+                        name: 'vendor-react',
+                        test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                        chunks: chunk => htmlPageEntries.has(chunk.name),
+                        priority: 20,
+                        enforce: true,
+                    },
+                    commonPages: {
+                        name: 'common-pages',
+                        minChunks: 2,
+                        chunks: chunk => htmlPageEntries.has(chunk.name),
+                        priority: 10,
+                        reuseExistingChunk: true,
+                        enforce: true,
+                    },
+                },
             },
         },
         module: {
@@ -130,19 +89,11 @@ module.exports = env => {
                         // disable type checker for user in fork plugin
                         transpileOnly: true,
                         configFile: env.mode === "production" ? "tsconfig-production.json" : "tsconfig.json",
-                        // Emit ES modules so webpack can tree-shake antd and friends.
+                        // Emit ES modules so webpack can tree-shake unused exports.
                         // tsconfig.json stays on CommonJS for ts-jest.
                         compilerOptions: esModuleCompilerOptions
                     }
                 },
-                {
-                    test: /js(\/|\\)document\.js$/,
-                    type: 'asset/source'
-                },
-                {
-                    test: /\.css$/,
-                    type: 'asset/source'
-                }
             ]
         },
         resolve: {
@@ -150,8 +101,6 @@ module.exports = env => {
             symlinks: false
         },
         plugins: [
-            // Prehook to start building document script before normal build
-            new DocumentScriptCompiler(),
             // fork TS checker
             new ForkTsCheckerWebpackPlugin(),
             // exclude locale files in moment
@@ -202,6 +151,10 @@ module.exports = env => {
                                 }
 
                                 return Buffer.from(JSON.stringify(parsed));
+                            }
+
+                            if (env.mode === "production" && /\.css$/i.test(path)) {
+                                return Buffer.from(minifyCss(content.toString("utf8")), "utf8");
                             }
 
                             return content;

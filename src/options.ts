@@ -52,7 +52,7 @@ import { mountRulesPage } from "./options/rules/RulesPage";
 import { setupSyncStorageWarning } from "./options/syncStorageWarning";
 import { setupWebDavBackup } from "./options/webdavBackup";
 import { omitCloudBackupSecrets } from "./backup/webdav";
-import { PURIFY_CONFIG_KEYS, PurifyConfigKey, RECOMMENDED_PURIFY_CONFIG_KEYS } from "./content/pagePurify";
+import { PURIFY_CONFIG_KEYS, PurifyConfigKey, RECOMMENDED_PURIFY_CONFIG_KEYS } from "./config/purifyKeys";
 import { requestServerPermissions } from "./options/serverPermissions";
 
 let embed = false;
