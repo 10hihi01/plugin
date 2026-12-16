@@ -610,13 +610,6 @@ function activatePrivateTextChange(element: HTMLElement) {
     const option = element.getAttribute("data-sync");
     const optionType = element.getAttribute("data-sync-type");
 
-    // See if anything extra must be done
-    switch (option) {
-        case "invidiousInstances":
-            element.querySelector(".option-hidden-section").classList.remove("hidden");
-            return;
-    }
-
     let result = Config.config[option];
     // See if anything extra must be done
     switch (option) {
@@ -1446,7 +1439,6 @@ function copyDebugOutputToClipboard() {
         primary: output.config.serverPreferences.primary === null ? "Official feed" : "Manual address",
         added: output.config.serverPreferences.added.length,
     };
-    output.config.invidiousInstances = output.config.invidiousInstances.length;
     output.config.whitelistedChannels = output.config.whitelistedChannels.length;
 
     // Copy object to clipboard

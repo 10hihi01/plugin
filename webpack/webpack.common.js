@@ -43,7 +43,6 @@ module.exports = env => {
             content: path.join(__dirname, srcDir + 'content.ts'),
             options: path.join(__dirname, srcDir + 'options.ts'),
             help: path.join(__dirname, srcDir + 'help.ts'),
-            permissions: path.join(__dirname, srcDir + 'permissions.ts'),
             document: path.join(__dirname, srcDir + 'document/document.ts'),
         },
         output: {
@@ -114,6 +113,11 @@ module.exports = env => {
                         },
                         context: './public',
                         filter: async (path) => {
+                            if (env.browser.toLowerCase() !== "safari"
+                                && /(\/|\\)icons(\/|\\)IconSponsorBlocker(512|1024)px\.png$/.test(path)) {
+                                return false;
+                            }
+
                             if (path.match(/(\/|\\)_locales(\/|\\).+/)) {
                                 if (env.browser.toLowerCase() === "edge"
                                     && !edgeLanguages.includes(path.match(/(?<=\/_locales\/)[^/]+(?=\/[^/]+$)/)[0])) {
@@ -147,6 +151,19 @@ module.exports = env => {
                                     parsed.Description.message = parsed.Description.message.match(/^.+(?=\. )/)?.[0] || parsed.Description.message;
                                     if (parsed.Description.message.length > 132) {
                                         parsed.Description.message = parsed.Description.message.slice(0, 129) + "...";
+                                    }
+                                }
+
+                                for (const entry of Object.values(parsed)) {
+                                    if (entry && typeof entry === "object") {
+                                        delete entry.description;
+                                        if (entry.placeholders && typeof entry.placeholders === "object") {
+                                            for (const placeholder of Object.values(entry.placeholders)) {
+                                                if (placeholder && typeof placeholder === "object") {
+                                                    delete placeholder.example;
+                                                }
+                                            }
+                                        }
                                     }
                                 }
 
